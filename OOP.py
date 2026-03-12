@@ -1,9 +1,32 @@
 from functools import wraps
+from abc import ABC, abstractmethod
 
+class BaseLogger(ABC):
+    @abstractmethod
+    def log(self, message):
+        pass
+
+class ConsoleLogger(BaseLogger):
+    def log(self, message):
+        print(f"Вывод лога в консоль: {message}")
+
+class FileLogger(BaseLogger):
+    def __init__(self, filename="access.log"):
+        self.filename = filename
+        
+    
+    def log(self, message):
+        with open(self.filename, "a") as f:
+            f.write(f"{message}\n")
+
+logger = None
 def access_level(required_role):
     def decorator(func):
         @wraps(func) # можно будет вывести название функции и докстринг 
         def wrapper(user, *args, **kwargs):  
+            global logger
+            if logger:
+                logger.log(f"{user.username} вызывает {func.__name__}()")
             ranks = {'guest':1, 'intern':2, 'admin':3, 'director':4}
             if user.user_id < ranks[required_role]:
                 raise PermissionError("Недостаточно прав")
@@ -11,10 +34,12 @@ def access_level(required_role):
         return wrapper
     return decorator
 
-      
+
 class User():
     __slots__ = ('user_id','username','role') # не можем добавлять новые атрибуты объекту 
     def __init__(self, user_id, username, role):
+        if self.__class__ == User: 
+            raise TypeError("Используй Guest/Admin/Director!")
         self.user_id = user_id
         self.username = username
         self.role = role
@@ -33,6 +58,7 @@ class User():
         ''' Директор или админ может повысить или понизить''' # эти комментарии - докстринг 
         if (self > person): # чтобы админ не смог изменить роль директора
             person.role = new_role 
+           
 
             ranks = {'guest':1, 'intern':2, 'admin':3, 'director':4}
             person.user_id = ranks[new_role]
@@ -72,17 +98,17 @@ class SudoMode:
         self.user.user_id = self.original_id
         
 
-person = Intern("Sonya")
-person = User(1, "Yana", "Director")
+#logger = FileLogger()  
+
+logger = ConsoleLogger()
+person = Intern("Sonya")  
 
 print(person.__repr__)
+person3 = Guest("Nastya")
+with SudoMode(person3):
+    person3.change_role(person, 'intern')
 
-person_3 = Guest("Nastya")
 
-with SudoMode(person_3):
-    person_3.change_role(person, 'intern')
 
-print (person.__repr__)
-print(person_3.__repr__)
 
 
